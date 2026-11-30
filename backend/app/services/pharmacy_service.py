@@ -120,8 +120,13 @@ class PharmacyService:
         )
         return self._to_medicine_response(med)
 
-    def list_medicines(self) -> List[MedicineResponse]:
-        return [self._to_medicine_response(m) for m in self.repo.list_medicines()]
+    def list_medicines(
+        self, query: str | None = None, medicine_type: str | None = None
+    ) -> List[MedicineResponse]:
+        return [
+            self._to_medicine_response(m)
+            for m in self.repo.list_medicines(query=query, medicine_type=medicine_type)
+        ]
 
     def restock_medicine(self, medicine_id: int, quantity_to_add: int) -> MedicineResponse:
         if quantity_to_add <= 0:

@@ -1,12 +1,53 @@
-import { useState } from "react";
-import { Receipt, ShoppingCart, Trash2, AlertTriangle, Snowflake } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  Receipt,
+  ShoppingCart,
+  Trash2,
+  AlertTriangle,
+  Snowflake,
+  Search,
+  X,
+} from "lucide-react";
 import { api } from "../api";
+
+const MEDICINE_TYPES = [
+  "All",
+  "Tablet",
+  "Capsule",
+  "Syrup",
+  "Injection",
+  "Insulin",
+  "Ointment",
+  "Drops",
+];
+
+const MAX_VISIBLE_RESULTS = 50;
 
 export default function BillingTab({ medicines, bills, onRefresh, onNotify }) {
   const [cart, setCart] = useState([]);
   const [discountPercent, setDiscountPercent] = useState("0");
   const [taxPercent, setTaxPercent] = useState("5");
   const [latestBill, setLatestBill] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [inStockOnly, setInStockOnly] = useState(true);
+
+  const filteredMedicines = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return medicines.filter((med) => {
+      if (inStockOnly && med.quantity <= 0) return false;
+      if (typeFilter !== "All" && med.medicine_type !== typeFilter) return false;
+      if (!q) return true;
+      return (
+        med.name.toLowerCase().includes(q) ||
+        med.medicine_type.toLowerCase().includes(q) ||
+        med.storage_unit_name.toLowerCase().includes(q) ||
+        med.slot_code.toLowerCase().includes(q)
+      );
+    });
+  }, [medicines, searchQuery, typeFilter, inStockOnly]);
+
+  const visibleMedicines = filteredMedicines.slice(0, MAX_VISIBLE_RESULTS);
 
   const addToCart = (med) => {
     setCart((prev) => {
@@ -35,6 +76,17 @@ export default function BillingTab({ medicines, bills, onRefresh, onNotify }) {
         },
       ];
     });
+  };
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key === "Enter" && filteredMedicines.length > 0) {
+      e.preventDefault();
+      const firstInStock = filteredMedicines.find((m) => m.quantity > 0);
+      if (firstInStock) {
+        addToCart(firstInStock);
+        setSearchQuery("");
+      }
+    }
   };
 
   const updateCartQty = (id, qty) => {
@@ -77,42 +129,108 @@ export default function BillingTab({ medicines, bills, onRefresh, onNotify }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Available Medicines */}
-        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-          <h2 className="text-base font-semibold text-slate-800 mb-4">
-            Select Medicines to Sell
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {medicines.map((med) => (
-              <div
-                key={med.id}
-                className="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-emerald-300 transition"
-              >
-                <div>
-                  <div className="font-medium text-sm text-slate-800 flex items-center gap-1.5">
-                    {med.name}
-                    {med.requires_refrigeration && (
-                      <Snowflake className="w-3.5 h-3.5 text-sky-500" />
-                    )}
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {med.storage_unit_name} ({med.slot_code}) · Stock: {med.quantity}
-                  </div>
-                  <div className="text-sm font-semibold text-emerald-700 mt-0.5">
-                    ${med.unit_price.toFixed(2)}
-                  </div>
-                </div>
+        {/* Available Medicines with Instant Search */}
+        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-800">
+              Select Medicines to Sell
+            </h2>
+            <span className="text-xs text-slate-500">
+              Showing {visibleMedicines.length} of {filteredMedicines.length} matches (
+              {medicines.length} total)
+            </span>
+          </div>
+
+          {/* Search & Filters */}
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search medicine name, type, rack/fridge, or slot (Press Enter to quick-add)..."
+                className="w-full pl-9 pr-8 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  disabled={med.quantity <= 0}
-                  onClick={() => addToCart(med)}
-                  className="px-3 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white rounded-lg cursor-pointer"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  title="Clear search"
                 >
-                  + Add
+                  <X className="w-4 h-4" />
                 </button>
-              </div>
-            ))}
+              )}
+            </div>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              {MEDICINE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t === "All" ? "All Types" : t}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 px-2.5 py-2 border border-slate-200 rounded-lg cursor-pointer whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={inStockOnly}
+                onChange={(e) => setInStockOnly(e.target.checked)}
+                className="rounded border-slate-300 text-emerald-600"
+              />
+              In Stock Only
+            </label>
           </div>
+
+          {visibleMedicines.length === 0 ? (
+            <div className="text-sm text-slate-400 italic py-8 text-center">
+              No medicines match &ldquo;{searchQuery}&rdquo;.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto pr-1">
+              {visibleMedicines.map((med) => (
+                <div
+                  key={med.id}
+                  className="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-emerald-300 transition"
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="font-medium text-sm text-slate-800 flex items-center gap-1.5 truncate">
+                      {med.name}
+                      {med.requires_refrigeration && (
+                        <Snowflake className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-500 truncate">
+                      {med.medicine_type} · {med.storage_unit_name} ({med.slot_code}) ·
+                      Stock: {med.quantity}
+                    </div>
+                    <div className="text-sm font-semibold text-emerald-700 mt-0.5">
+                      ${med.unit_price.toFixed(2)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={med.quantity <= 0}
+                    onClick={() => addToCart(med)}
+                    className="px-3 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white rounded-lg cursor-pointer shrink-0"
+                  >
+                    + Add
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {filteredMedicines.length > MAX_VISIBLE_RESULTS && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+              Showing first {MAX_VISIBLE_RESULTS} matches. Type more characters to narrow
+              down from {filteredMedicines.length} medicines.
+            </p>
+          )}
         </div>
 
         {/* Cart & Checkout */}
@@ -123,7 +241,7 @@ export default function BillingTab({ medicines, bills, onRefresh, onNotify }) {
 
           {cart.length === 0 ? (
             <p className="text-sm text-slate-400 italic py-4 text-center">
-              Cart is empty. Add medicines from the left.
+              Cart is empty. Search and add medicines from the left.
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -279,4 +397,3 @@ export default function BillingTab({ medicines, bills, onRefresh, onNotify }) {
     </div>
   );
 }
-
