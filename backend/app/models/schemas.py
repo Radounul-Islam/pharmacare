@@ -61,6 +61,20 @@ class MedicineRestock(BaseModel):
     quantity_to_add: int = Field(..., gt=0)
 
 
+class MedicineUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    medicine_type: Optional[MedicineType] = None
+    requires_refrigeration: Optional[bool] = None
+    unit_price: Optional[float] = Field(default=None, gt=0)
+    quantity: Optional[int] = Field(default=None, ge=0)
+    low_stock_threshold: Optional[int] = Field(default=None, ge=0)
+    slot_id: Optional[int] = Field(default=None, gt=0)
+
+
+class SlotCreate(BaseModel):
+    slot_code: str = Field(..., min_length=1, max_length=30)
+
+
 class MedicineResponse(BaseModel):
     id: int
     name: str

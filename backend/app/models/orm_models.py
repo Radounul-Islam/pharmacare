@@ -115,3 +115,4 @@ class BillItem(Base):
 
     bill: Mapped["Bill"] = relationship("Bill", back_populates="items")
     medicine: Mapped["Medicine"] = relationship("Medicine", back_populates="bill_items")
+

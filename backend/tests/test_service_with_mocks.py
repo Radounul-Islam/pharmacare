@@ -144,3 +144,4 @@ def test_get_sales_summary_aggregates_mocked_repo_data():
     assert summary.total_units_sold == 40
     assert summary.total_bills == 2
     assert summary.top_medicines[0].needs_restock is True
+

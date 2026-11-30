@@ -42,3 +42,4 @@ app.include_router(pharmacy_router)
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
+

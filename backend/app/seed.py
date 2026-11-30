@@ -86,3 +86,4 @@ def seed_if_empty(db: Session) -> None:
     ]
     db.add_all(sample_medicines)
     db.commit()
+
