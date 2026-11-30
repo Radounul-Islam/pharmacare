@@ -85,3 +85,4 @@ def test_stock_observer_emits_alert_only_at_or_below_threshold():
 
     subject.detach(observer)
     assert subject.notify("Insulin", remaining_qty=2, threshold=8) == []
+

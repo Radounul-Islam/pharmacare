@@ -131,3 +131,51 @@ def test_end_to_end_rack_fridge_sale_billing_and_analytics(client: TestClient):
         summary = client.get(f"/api/analytics/summary?period={period}").json()
         assert summary["period"] == period
         assert summary["top_medicines"][0]["medicine_name"] == "Paracetamol"
+
+
+def test_update_and_delete_medicine_slot_and_unit(client: TestClient):
+    rack = client.post(
+        "/api/storage-units",
+        json={"name": "Rack Z", "unit_type": "RACK", "slot_codes": ["Z1"]},
+    ).json()
+    slot_z1 = rack["slots"][0]["id"]
+
+    # Add slot Z2
+    slot_z2 = client.post(
+        f"/api/storage-units/{rack['id']}/slots", json={"slot_code": "Z2"}
+    ).json()
+    assert slot_z2["slot_code"] == "Z2"
+
+    # Create medicine in Z1
+    med = client.post(
+        "/api/medicines",
+        json={
+            "name": "Ibuprofen",
+            "medicine_type": "Tablet",
+            "requires_refrigeration": False,
+            "unit_price": 4.0,
+            "quantity": 30,
+            "low_stock_threshold": 5,
+            "slot_id": slot_z1,
+        },
+    ).json()
+
+    # Update medicine (price, qty, and move to Z2)
+    updated = client.put(
+        f"/api/medicines/{med['id']}",
+        json={"unit_price": 6.5, "quantity": 45, "slot_id": slot_z2["id"]},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["unit_price"] == 6.5
+    assert updated.json()["quantity"] == 45
+    assert updated.json()["slot_code"] == "Z2"
+
+    # Cannot delete non-empty slot Z2
+    assert client.delete(f"/api/slots/{slot_z2['id']}").status_code == 400
+
+    # Delete medicine, then delete slots, then delete rack
+    assert client.delete(f"/api/medicines/{med['id']}").status_code == 204
+    assert client.delete(f"/api/slots/{slot_z1}").status_code == 204
+    assert client.delete(f"/api/slots/{slot_z2['id']}").status_code == 204
+    assert client.delete(f"/api/storage-units/{rack['id']}").status_code == 204
+

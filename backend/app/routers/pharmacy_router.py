@@ -13,8 +13,11 @@ from app.models.schemas import (
     MedicineCreate,
     MedicineResponse,
     MedicineRestock,
+    MedicineUpdate,
     SaleRequest,
     SalesSummaryResponse,
+    SlotCreate,
+    SlotResponse,
     StorageUnitCreate,
     StorageUnitResponse,
     SummaryPeriod,
@@ -52,6 +55,41 @@ def create_storage_unit(
         ) from exc
 
 
+@router.delete("/storage-units/{unit_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_storage_unit(unit_id: int, service: PharmacyService = Depends(get_service)):
+    try:
+        service.delete_storage_unit(unit_id)
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post(
+    "/storage-units/{unit_id}/slots",
+    response_model=SlotResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_slot_to_unit(
+    unit_id: int, payload: SlotCreate, service: PharmacyService = Depends(get_service)
+):
+    try:
+        return service.add_slot_to_unit(unit_id, payload.slot_code)
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except IntegrityError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Slot code already exists in this storage unit.",
+        ) from exc
+
+
+@router.delete("/slots/{slot_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_slot(slot_id: int, service: PharmacyService = Depends(get_service)):
+    try:
+        service.delete_slot(slot_id)
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
 # --- Medicines ---
 @router.get("/medicines", response_model=List[MedicineResponse])
 def list_medicines(service: PharmacyService = Depends(get_service)):
@@ -84,6 +122,26 @@ def restock_medicine(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
+@router.put("/medicines/{medicine_id}", response_model=MedicineResponse)
+def update_medicine(
+    medicine_id: int,
+    payload: MedicineUpdate,
+    service: PharmacyService = Depends(get_service),
+):
+    try:
+        return service.update_medicine(medicine_id, payload)
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.delete("/medicines/{medicine_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_medicine(medicine_id: int, service: PharmacyService = Depends(get_service)):
+    try:
+        service.delete_medicine(medicine_id)
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
 # --- Sales & Billing ---
 @router.post("/sales", response_model=BillResponse, status_code=status.HTTP_201_CREATED)
 def create_sale(
@@ -112,3 +170,4 @@ def get_sales_summary(
     service: PharmacyService = Depends(get_service),
 ):
     return service.get_sales_summary(period)
+

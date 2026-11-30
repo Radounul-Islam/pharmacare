@@ -11,6 +11,7 @@ from app.models.schemas import (
     MedicineCreate,
     MedicineResponse,
     MedicineSalesSummary,
+    MedicineUpdate,
     SaleRequest,
     SalesSummaryResponse,
     SlotResponse,
@@ -60,6 +61,39 @@ class PharmacyService:
         units = self.repo.list_storage_units()
         return [self._to_storage_unit_response(u) for u in units]
 
+    def delete_storage_unit(self, unit_id: int) -> None:
+        unit = self.repo.get_storage_unit(unit_id)
+        if unit is None:
+            raise DomainValidationError(f"Storage unit id {unit_id} not found")
+        has_medicines = any(len(s.medicines) > 0 for s in unit.slots)
+        if has_medicines:
+            raise DomainValidationError(
+                f"Cannot remove '{unit.name}' while its slots still contain medicines. Remove or move medicines first."
+            )
+        self.repo.delete_storage_unit(unit)
+
+    def add_slot_to_unit(self, unit_id: int, slot_code: str) -> SlotResponse:
+        unit = self.repo.get_storage_unit(unit_id)
+        if unit is None:
+            raise DomainValidationError(f"Storage unit id {unit_id} not found")
+        slot = self.repo.add_slot(unit_id, slot_code.strip())
+        return SlotResponse(
+            id=slot.id,
+            storage_unit_id=slot.storage_unit_id,
+            slot_code=slot.slot_code,
+            medicine_count=0,
+        )
+
+    def delete_slot(self, slot_id: int) -> None:
+        slot = self.repo.get_slot_with_unit(slot_id)
+        if slot is None:
+            raise DomainValidationError(f"Slot id {slot_id} not found")
+        if len(slot.medicines) > 0:
+            raise DomainValidationError(
+                f"Cannot remove slot '{slot.slot_code}' because it still contains medicines."
+            )
+        self.repo.delete_slot(slot)
+
     # --- Medicines ---
     def add_medicine(self, payload: MedicineCreate) -> MedicineResponse:
         slot = self.repo.get_slot_with_unit(payload.slot_id)
@@ -97,6 +131,58 @@ class PharmacyService:
             raise DomainValidationError(f"Medicine id {medicine_id} not found")
         updated = self.repo.update_medicine_stock(med, med.quantity + quantity_to_add)
         return self._to_medicine_response(updated)
+
+    def update_medicine(self, medicine_id: int, payload: MedicineUpdate) -> MedicineResponse:
+        med = self.repo.get_medicine(medicine_id)
+        if med is None:
+            raise DomainValidationError(f"Medicine id {medicine_id} not found")
+
+        target_slot_id = payload.slot_id if payload.slot_id is not None else med.slot_id
+        target_requires_fridge = (
+            payload.requires_refrigeration
+            if payload.requires_refrigeration is not None
+            else med.requires_refrigeration
+        )
+        slot = self.repo.get_slot_with_unit(target_slot_id)
+        if slot is None:
+            raise DomainValidationError(f"Slot id {target_slot_id} not found")
+
+        # DESIGN PATTERN: Factory Method (Creational) - validate cold-chain compatibility on update
+        spec = StorageUnitFactory.create_unit(StorageUnitType(slot.storage_unit.unit_type))
+        if not spec.can_store(target_requires_fridge):
+            raise DomainValidationError(
+                f"'{payload.name or med.name}' requires refrigeration and cannot be placed in "
+                f"{slot.storage_unit.name} ({spec.temperature_range}). Please select a Refrigerator slot."
+            )
+
+        updates = {}
+        if payload.name is not None:
+            updates["name"] = payload.name.strip()
+        if payload.medicine_type is not None:
+            updates["medicine_type"] = payload.medicine_type.value
+        if payload.requires_refrigeration is not None:
+            updates["requires_refrigeration"] = payload.requires_refrigeration
+        if payload.unit_price is not None:
+            updates["unit_price"] = payload.unit_price
+        if payload.quantity is not None:
+            updates["quantity"] = payload.quantity
+        if payload.low_stock_threshold is not None:
+            updates["low_stock_threshold"] = payload.low_stock_threshold
+        if payload.slot_id is not None:
+            updates["slot_id"] = payload.slot_id
+
+        updated = self.repo.update_medicine(med, updates)
+        return self._to_medicine_response(updated)
+
+    def delete_medicine(self, medicine_id: int) -> None:
+        med = self.repo.get_medicine(medicine_id)
+        if med is None:
+            raise DomainValidationError(f"Medicine id {medicine_id} not found")
+        if len(med.bill_items) > 0:
+            raise DomainValidationError(
+                f"Cannot remove '{med.name}' because it has existing sales/bill history. Update its quantity to 0 instead."
+            )
+        self.repo.delete_medicine(med)
 
     # --- Selling & Billing ---
     def process_sale(self, payload: SaleRequest) -> BillResponse:
@@ -241,3 +327,4 @@ class PharmacyService:
             ],
             low_stock_alerts=alerts,
         )
+

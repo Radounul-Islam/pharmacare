@@ -42,10 +42,33 @@ class PharmacyRepository:
     def get_slot_with_unit(self, slot_id: int) -> Optional[Slot]:
         return (
             self.db.query(Slot)
-            .options(joinedload(Slot.storage_unit))
+            .options(joinedload(Slot.storage_unit), joinedload(Slot.medicines))
             .filter(Slot.id == slot_id)
             .first()
         )
+
+    def get_storage_unit(self, unit_id: int) -> Optional[StorageUnit]:
+        return (
+            self.db.query(StorageUnit)
+            .options(joinedload(StorageUnit.slots).joinedload(Slot.medicines))
+            .filter(StorageUnit.id == unit_id)
+            .first()
+        )
+
+    def delete_storage_unit(self, unit: StorageUnit) -> None:
+        self.db.delete(unit)
+        self.db.commit()
+
+    def add_slot(self, unit_id: int, slot_code: str) -> Slot:
+        slot = Slot(storage_unit_id=unit_id, slot_code=slot_code)
+        self.db.add(slot)
+        self.db.commit()
+        self.db.refresh(slot)
+        return slot
+
+    def delete_slot(self, slot: Slot) -> None:
+        self.db.delete(slot)
+        self.db.commit()
 
     # --- Medicines ---
     def create_medicine(
@@ -93,6 +116,17 @@ class PharmacyRepository:
         self.db.commit()
         self.db.refresh(medicine)
         return medicine
+
+    def update_medicine(self, medicine: Medicine, updates: dict) -> Medicine:
+        for key, value in updates.items():
+            setattr(medicine, key, value)
+        self.db.commit()
+        self.db.refresh(medicine)
+        return self.get_medicine(medicine.id)  # type: ignore[return-value]
+
+    def delete_medicine(self, medicine: Medicine) -> None:
+        self.db.delete(medicine)
+        self.db.commit()
 
     # --- Billing ---
     def create_bill(
@@ -182,3 +216,4 @@ class PharmacyRepository:
             for r in rows
         ]
         return round(total_revenue, 2), total_bills, med_summaries
+
