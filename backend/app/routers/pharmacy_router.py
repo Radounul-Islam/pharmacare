@@ -92,8 +92,12 @@ def delete_slot(slot_id: int, service: PharmacyService = Depends(get_service)):
 
 # --- Medicines ---
 @router.get("/medicines", response_model=List[MedicineResponse])
-def list_medicines(service: PharmacyService = Depends(get_service)):
-    return service.list_medicines()
+def list_medicines(
+    q: str | None = Query(default=None, description="Search by medicine name"),
+    medicine_type: str | None = Query(default=None, description="Filter by type"),
+    service: PharmacyService = Depends(get_service),
+):
+    return service.list_medicines(query=q, medicine_type=medicine_type)
 
 
 @router.post(

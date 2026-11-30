@@ -95,13 +95,18 @@ class PharmacyRepository:
         self.db.refresh(med)
         return self.get_medicine(med.id)  # type: ignore[return-value]
 
-    def list_medicines(self) -> List[Medicine]:
-        return (
-            self.db.query(Medicine)
-            .options(joinedload(Medicine.slot).joinedload(Slot.storage_unit))
-            .order_by(Medicine.name)
-            .all()
+    def list_medicines(
+        self, query: Optional[str] = None, medicine_type: Optional[str] = None
+    ) -> List[Medicine]:
+        q = self.db.query(Medicine).options(
+            joinedload(Medicine.slot).joinedload(Slot.storage_unit)
         )
+        if query:
+            pattern = f"%{query.strip()}%"
+            q = q.filter(Medicine.name.ilike(pattern))
+        if medicine_type:
+            q = q.filter(Medicine.medicine_type == medicine_type)
+        return q.order_by(Medicine.name).all()
 
     def get_medicine(self, medicine_id: int) -> Optional[Medicine]:
         return (
