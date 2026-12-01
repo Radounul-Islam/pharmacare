@@ -57,3 +57,4 @@ We adopted the **Agile** process model, delivering the system in short, testable
 **Justification**:
 1. **Evolving Requirements**: Pharmacy rules (cold-chain constraints, tax/discount rules, restock thresholds) benefit from rapid feedback and iterative refinement (e.g., switching to SQLAlchemy ORM cleanly during Sprint 1).
 2. **Continuous Verification**: Each sprint produced working, tested code merged via feature branches, reducing integration risk compared to Waterfall.
+

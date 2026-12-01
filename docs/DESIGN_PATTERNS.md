@@ -111,3 +111,4 @@ classDiagram
     PharmacyService --> SalesSummaryContext
     PharmacyService --> StockSubject
 ```
+

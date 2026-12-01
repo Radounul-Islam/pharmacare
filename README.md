@@ -87,3 +87,4 @@ Latest result: **10 passed, 94% total coverage**.
 - [Design Patterns & UML Class Diagram](docs/DESIGN_PATTERNS.md)
 - [Software Testing, Mocking & PyTest Learning](docs/TESTING_AND_TOOLS.md)
 - [Configuration Management & Git Workflow](docs/GIT_WORKFLOW.md)
+

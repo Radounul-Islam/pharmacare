@@ -49,3 +49,4 @@ TOTAL                                 555     32    94%
 
 - **Why PyTest**: Selected over Python's built-in `unittest` for concise `assert` introspection, reusable `@pytest.fixture` dependency injection (e.g., spinning up isolated in-memory SQLite ORM sessions per test), `pytest.raises(..., match=...)` exception assertions, and `pytest-cov` line-by-line coverage reporting.
 - **How It Was Applied**: Used fixtures for FastAPI `TestClient` + SQLAlchemy `StaticPool` in-memory DB, `unittest.mock.MagicMock` for repository isolation, and `--cov-report=term-missing` to identify and cover edge cases across all design patterns and services.
+

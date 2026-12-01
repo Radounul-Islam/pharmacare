@@ -29,3 +29,4 @@ A deliberate merge conflict was triggered in `backend/app/config.py` between two
 3. Merging `feat/config-tax-default` into `main` succeeded cleanly, and merging `feat/config-low-stock-threshold` into `main` produced:
    `CONFLICT (content): Merge conflict in backend/app/config.py`
 4. **Resolution**: Inspected conflict markers in `backend/app/config.py`, retained `DEFAULT_TAX_PERCENT = 7.5` from `feat/config-tax-default`, retained `DEFAULT_LOW_STOCK_THRESHOLD = 15` from `feat/config-low-stock-threshold`, standardized `CURRENCY_SYMBOL = "$"` for UI consistency, staged with `git add backend/app/config.py`, and committed (`merge: resolve conflict in config.py keeping 7.5% tax and 15-unit threshold`).
+
